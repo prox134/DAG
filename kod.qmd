@@ -1,0 +1,202 @@
+---
+title: "DAGs"
+author: "D"
+date: '9 12 2026 '
+output: html_document
+---
+
+Potrebni paketi
+
+```{r setup}
+library(tidyverse)
+library(tidylog)
+library(correlation)
+library(dagitty)
+library(simDAG)
+library(easystats)
+library(sensemakr)
+```
+
+# Lanac
+```{r}
+set.seed(3)  
+dag1 <- empty_dag() + 
+  node("socizol", type = "rnorm", mean = 2.5, sd = 0.8) + 
+  node("usam", type = "binomial", formula = ~ 4 + socizol*-2, output = "factor", labels = c("Niska","Visoka")) +   
+  node("depr", type = "gaussian", formula = ~ 0.6 + usamVisoka*0.9, error = 0.4)
+
+h1 <- sim_from_dag(dag1, n = 200) 
+```
+
+## Korelacija
+```{r}
+h1 %>% 
+  correlation(include_factors = T) %>% 
+  filter(Parameter1 != "usam.Niska", Parameter2 != "usam.Niska") %>% 
+  summary(redundant = T)
+```
+
+## Regresija
+```{r}
+mod1a <- lm(depr ~ socizol, h1)
+mod1b <- lm(depr ~ socizol + usam, h1)
+summary(mod1a)
+summary(mod1b)
+compare_models(mod1a, mod1b, select = "ci_p")
+```
+
+
+## Vizualizacija
+```{r}
+#| fig-height: 4
+#| fig-width: 4
+estimate_means(mod1a, by = "socizol") %>% 
+  plot() + 
+  geom_point(data = h1, aes(x = socizol, y = depr)) +
+  theme_bw() + 
+  xlab("Socijalna izolacija") + ylab("Depresivnost")
+```
+
+```{r}
+#| fig-height: 4
+#| fig-width: 4
+estimate_means(mod1b, by = c("socizol", "usam")) %>% 
+  plot() + 
+  geom_point(data = h1, aes(x = socizol, y = depr, color = usam, fill = usam)) +
+  theme_bw() + 
+  scale_color_discrete(palette = c("#00adb5", "#c00000") + scale_fill_discrete(palette = c("#00adb5", "#c00000")) + 
+  theme(legend.position = "inside", legend.position.inside = c(0.85, 0.87)) + 
+  xlab("Socijalna izolacija") + ylab("Depresivnost")
+
+```
+
+
+# Račva
+```{r}
+set.seed(3)
+dag2 <- empty_dag() +
+  node("spol", type = "rcategorical", labels = c("m", "z"), probs = c(0.5, 0.5), output = "factor") + 
+  node("masa", type = "gaussian", parents = "spol", formula = ~ 0.2 + spolz*-0.5, error = 0.2) + 
+  node("viq", type = "gaussian", parents = "spol", formula = ~ 0.5 + spolz*1.2, error = 0.4)
+
+h2 <- sim_from_dag(dag2, 200)
+```
+
+## Korelacija 
+
+```{r}
+h2 %>% 
+correlation(include_factors = T) %>% 
+filter(Parameter1 != "spol.m", Parameter2 != "spol.m") %>% 
+summary(redundant = T)
+```
+
+## Regresija
+
+```{r}
+mod2a <- lm(viq ~ masa, data = h2)
+mod2b <- lm(viq ~ masa + spol, data = h2)
+
+compare_models(mod2a, mod2b, select = "ci_p")
+```
+
+## Vizualizacija
+
+```{r}
+#| fig-height: 4
+#| fig-width: 4
+estimate_means(mod2a, by = "masa") %>% plot + 
+  geom_point(data = h2, aes(x = masa, y = viq)) + 
+  theme_bw() + 
+  xlab("Masa") + 
+  ylab("Verbalni IQ")
+```
+
+```{r}
+#| fig-height: 4
+#| fig-width: 4
+estimate_means(mod2b, by = c("masa", "spol")) %>% plot + 
+  geom_point(data = h2, aes(x = masa, y = viq, color = spol, fill = spol)) + 
+  scale_color_discrete(palette = c("#00adb5", "#c00000")) + 
+  scale_fill_discrete(palette = c("#00adb5", "#c00000")) +
+  theme_bw() + 
+  theme(legend.position = "inside", legend.position.inside = c(0.85, 0.87)) + 
+  xlab("Masa") + 
+  ylab("Verbalni IQ")
+```
+
+
+
+# Sudarač
+```{r}
+set.seed(3)
+
+dag3 <- empty_dag() +
+  node("anks", type = "rnorm", mean = 3, sd = 0.5) + 
+  node("akpot", type = "rnorm", mean = 2.8, sd =0.4) +
+  node("trpom", type = "binomial", formula = ~ -20 + anks*3.5 + akpot*4)
+
+h3 <- sim_from_dag(dag3, n = 500) 
+```
+
+## Korelacija 
+
+```{r}
+h3 %>% 
+correlation(include_factors = T) %>% 
+summary(redundant = T) 
+```
+
+## Regresija
+```{r}
+mod3a <- lm(akpot ~ anks, data = h3)
+mod3b <- lm(akpot ~ anks + trpom, data = h3)
+compare_models(mod3a, mod3b, select = "ci_p")
+```
+
+## Vizualizacija
+```{r}
+#| fig-height: 4
+#| fig-width: 4
+estimate_means(mod3a, by = "anks") %>% plot + 
+  geom_point(data = h3, aes(x = anks, y = akpot)) + 
+  theme_bw() + 
+  xlab("Anksioznost") + 
+  ylab("Ak. poteškoće")
+```
+
+
+```{r}
+#| fig-height: 4
+#| fig-width: 4
+estimate_means(mod3b, by = c("anks", "trpom")) %>% 
+  plot() + 
+  geom_point(data = h3, aes(x = anks, y = akpot, color = trpom, fill = trpom)) +
+  scale_color_discrete(palette = c("#00adb5", "#c00000")) + scale_fill_discrete(palette = c("#00adb5", "#c00000")) + 
+  theme_bw() + 
+  theme(legend.position = "inside", legend.position.inside = c(0.85, 0.87)) + 
+  xlab("Anksioznost") + 
+  ylab("Ak. poteškoće")
+```
+
+# Sensitivity analysis
+```{r}
+head(swiss)
+```
+
+
+```{r}
+mod <- lm(Fertility ~ Education + Catholic, data = swiss)
+summary(mod)
+```
+
+```{r}
+sns <- sensemakr(mod, treatment = "Education", benchmark_covariates = "Catholic", kd = 1:3,ky = 1:3)
+summary(sns)
+```
+
+```{r}
+plot(sns)
+plot(sns, type = "extreme")
+```
+
