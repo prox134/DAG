@@ -62,7 +62,7 @@ estimate_means(mod1b, by = c("socizol", "usam")) %>%
   plot() + 
   geom_point(data = h1, aes(x = socizol, y = depr, color = usam, fill = usam)) +
   theme_bw() + 
-  scale_color_discrete(palette = c("#00adb5", "#c00000") + scale_fill_discrete(palette = c("#00adb5", "#c00000")) + 
+  scale_color_discrete(palette = c("#00adb5", "#c00000")) + scale_fill_discrete(palette = c("#00adb5", "#c00000")) + 
   theme(legend.position = "inside", legend.position.inside = c(0.85, 0.87)) + 
   xlab("Socijalna izolacija") + ylab("Depresivnost")
 
